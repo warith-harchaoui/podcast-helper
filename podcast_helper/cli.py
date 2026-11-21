@@ -55,6 +55,7 @@ from . import extract_audio_stream, feed, latest_episode
 
 
 @click.group(
+    epilog="⭐️ on GitHub: https://github.com/warith-harchaoui/podcast-helper",
     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 100},
 )
 # ``-V`` beside ``--version``: the capital is the suite's convention, leaving

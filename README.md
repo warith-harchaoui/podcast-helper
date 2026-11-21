@@ -12,6 +12,8 @@
 
 Universal audio stream consumer for podcasts and any audio-bearing URL: **URL in, PCM out**.
 
+Drop a [⭐️](https://github.com/warith-harchaoui/podcast-helper) on GitHub if my help deserves it.
+
 PCM — pulse-code modulation — is the raw stream of uncompressed audio samples that speech-recognition and audio-analysis models expect as input, as opposed to a compressed file like an MP3.
 
 Four families of source go in:

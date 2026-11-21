@@ -12,6 +12,8 @@
 
 Consommateur universel de flux audio, pour les podcasts puis toute URL porteuse d'audio : **URL en entrée, PCM en sortie**.
 
+Laissez une [⭐️](https://github.com/warith-harchaoui/podcast-helper) sur GitHub si mon aide le mérite.
+
 Le PCM — modulation par impulsions codées — est le flux brut d'échantillons audio non compressés qu'attendent les modèles de reconnaissance vocale puis d'analyse audio, à la différence d'un fichier compressé comme un MP3.
 
 Quatre familles de sources entrent :
