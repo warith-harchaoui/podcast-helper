@@ -46,6 +46,7 @@ Warith HARCHAOUI — https://linkedin.com/in/warith-harchaoui
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import shlex
 from collections.abc import AsyncIterator
@@ -57,6 +58,8 @@ import os_helper as osh
 import requests
 from numpy.typing import NDArray
 from yt_dlp import YoutubeDL
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Public types
@@ -791,7 +794,7 @@ async def extract_audio_stream(
         speed=speed,
         record_to=record_to,
     )
-    osh.debug(
+    logger.debug(
         f"podcast-helper: source={resolved['source_kind']} "
         f"is_live={resolved['is_live']} cmd={shlex.join(cmd)}"
     )
@@ -924,7 +927,9 @@ async def extract_audio_stream(
                 try:
                     await asyncio.wait_for(proc.wait(), timeout=5.0)
                 except asyncio.TimeoutError:
-                    osh.warning(f"podcast-helper: ffmpeg (pid {proc.pid}) did not exit after kill")
+                    logger.warning(
+                        f"podcast-helper: ffmpeg (pid {proc.pid}) did not exit after kill"
+                    )
             discard_task.cancel()
         try:
             await asyncio.wait_for(stderr_task, timeout=2.0)
@@ -932,7 +937,7 @@ async def extract_audio_stream(
             stderr_task.cancel()
         err = b"".join(stderr_chunks).decode("utf-8", errors="replace").strip()
         if err and not stopped_by_us and proc.returncode not in (0, None):
-            osh.warning(f"podcast-helper ffmpeg stderr: {err}")
+            logger.warning(f"podcast-helper ffmpeg stderr: {err}")
 
 
 def _probe_channel_count(direct_url: str, *, headers: dict[str, str]) -> int:
@@ -964,7 +969,7 @@ def _probe_channel_count(direct_url: str, *, headers: dict[str, str]) -> int:
             return max(1, int(proc.stdout.strip()))
     except (subprocess.TimeoutExpired, OSError):
         pass
-    osh.warning(
+    logger.warning(
         "podcast-helper: ffprobe failed to detect channel count; assuming stereo (2). "
         "If the source is mono, set to_mono=True to avoid silently doubled reshape."
     )

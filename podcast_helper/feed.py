@@ -24,14 +24,16 @@ Warith HARCHAOUI — https://linkedin.com/in/warith-harchaoui
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from io import BytesIO
 from typing import Any, TypedDict
 
 import feedparser
-import os_helper as osh
 import podcastparser
 import requests
+
+logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
 # Public type
@@ -266,7 +268,7 @@ def _try_podcastparser(raw_body: bytes, url: str) -> list[Episode] | None:
     try:
         parsed = podcastparser.parse(url, BytesIO(raw_body))
     except Exception as exc:
-        osh.debug(f"podcastparser refused {url}: {exc}")
+        logger.debug(f"podcastparser refused {url}: {exc}")
         return None
     feed_image = parsed.get("cover_url") or ""
     episodes: list[Episode] = []
