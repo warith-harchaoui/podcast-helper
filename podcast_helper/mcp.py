@@ -6,11 +6,11 @@ custom shell) can call podcast-helper's universal audio-stream-consumer
 operations (feed introspection, URL classification, PCM streaming, server-side
 archiving) as first-class tools — local files, direct audio URLs, RSS feed
 enclosures, and any yt-dlp-supported source, all with URL-in -> PCM-out
-semantics. Uses `fastapi-mcp` (https://github.com/tadata-org/fastapi_mcp): one
+semantics. Uses `fastmcp` (https://github.com/tadata-org/fastmcp): one
 wrapper publishes the whole existing HTTP surface, so the routes are never
 duplicated.
 
-Install the extra to pull in ``fastapi-mcp``::
+Install the extra to pull in ``fastmcp``::
 
     pip install "podcast-helper[mcp]"
 
@@ -26,8 +26,10 @@ Warith Harchaoui, Ph.D. — https://linkedin.com/in/warith-harchaoui/
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 try:
-    from fastapi_mcp import FastApiMCP
+    from fastmcp import FastMCP
 except ImportError as exc:  # pragma: no cover - exercised only without the extra
     raise ImportError(
         'The MCP surface needs the [mcp] extra: pip install "podcast-helper[mcp]"'
@@ -37,10 +39,10 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 from podcast_helper.api import app
 
 # Publish the HTTP endpoints (feed / latest / probe / stream / record) as MCP tools.
-mcp = FastApiMCP(
-    app,
+mcp = FastMCP.from_fastapi(
+    app=app,
     name="podcast-helper",
-    description=(
+    instructions=(
         "podcast-helper MCP tools: a universal audio stream consumer. "
         "Introspect RSS/Atom feeds (feed, latest), classify any URL "
         "(probe: file / direct_audio / ytdlp:<extractor>; a feed resolves to its "
@@ -51,12 +53,19 @@ mcp = FastApiMCP(
         "SoundCloud, ...), entirely on the local machine."
     ),
 )
-# Newer fastapi-mcp splits mount() into transport-specific mount_http(); fall back to
-# the legacy mount() so a range of fastapi-mcp versions keeps working.
-if hasattr(mcp, "mount_http"):
-    mcp.mount_http()
-else:  # pragma: no cover - legacy fastapi-mcp
-    mcp.mount()
+_mcp_app = mcp.http_app(path="/mcp", json_response=True)
+_orig_lifespan = app.router.lifespan_context
+
+
+@asynccontextmanager
+async def _mcp_lifespan(target_app):
+    async with _orig_lifespan(target_app), _mcp_app.lifespan(target_app):
+        yield
+
+
+app.router.lifespan_context = _mcp_lifespan
+for _route in _mcp_app.routes:
+    app.router.routes.append(_route)
 
 
 def main(argv: list[str] | None = None) -> None:
