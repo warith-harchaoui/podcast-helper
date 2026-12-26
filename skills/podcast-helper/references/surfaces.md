@@ -66,7 +66,7 @@ options and exits.
 Register it with Claude Code:
 
 ```bash
-claude mcp add podcast-helper --transport http http://127.0.0.1:8000/mcp
+claude mcp add podcast-helper --transport http http://127.0.0.1:8005/mcp
 ```
 
 ## 5. Episode browser GUI (`[api]`)
