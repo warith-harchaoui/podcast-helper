@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The URL is positional.** `podcast-helper feed https://…` works on `feed`, `latest`, `stream`, `record` and `probe`. `--url` is still accepted, though giving both is a usage error.
+
+### Changed
+
+- **`podcast-helper stream` refuses to write raw PCM into a terminal.** Raw PCM, the bare audio samples, fills a terminal with garbage. Without `--output` on a terminal, the command exits with a usage error that names the pipe to plug in (`| ffplay -f f32le -ar RATE -ac CHANNELS -`).
+- **`podcast-helper-mcp` listens on port 8005 by default, instead of 8000.** Nine bricks of the suite shared port 8000, so no two of them ran side by side. The suite's Code Mode gateway, one MCP endpoint in front of every running brick, found none of them to reach. `--port` and `PODCAST_HELPER_PORT` choose another port as before.
+- **The Windows console fix comes from os-helper.** The cp1252 fix of the previous release now calls os-helper's `console_never_refuses_a_character()` in place of a local copy of that function. os-helper 4.3.0 is the new minimum.
+- **os-helper's `Catalog.render_page` draws the GUI page.** `render_gui` delegates to it. The page is identical to the byte, in French, in English and in an unknown language.
+- **The MCP (Model Context Protocol) surface runs on FastMCP.** Installing the `[mcp]` extra now pulls `fastmcp` in place of `fastapi-mcp` and its `mcp<2` cap, which clashed with every package needing version 2 of the `mcp` library. Python 3.11 and later get fastmcp 4, built on `mcp` 2.x, while Python 3.10 gets fastmcp 3, which stays on `mcp` 1.x. Every HTTP route is published as a tool at the same `/mcp` path, as before.
+
+### Fixed
+
+- **The quick start stops after 10 s.** Decoding follows real time, so the example scrolled for 24 min. It now prints one line per second and stops after 10 s, checked on the NPR feed.
+- **`podcast-helper-mcp` without its extra prints one line.** A missing extra ended in a traceback that buried the install command. The command, `--help` included, now prints that command (`pip install "podcast-helper[mcp]"`) on one line and exits 1. A library import of the module raises `ImportError` as before.
+
 ## [1.7.0] - 2026-12-07
 
 ### Added

@@ -6,7 +6,7 @@ custom shell) can call podcast-helper's universal audio-stream-consumer
 operations (feed introspection, URL classification, PCM streaming, server-side
 archiving) as first-class tools — local files, direct audio URLs, RSS feed
 enclosures, and any yt-dlp-supported source, all with URL-in -> PCM-out
-semantics. Uses `fastmcp` (https://github.com/tadata-org/fastmcp): one
+semantics. Uses `fastmcp` (https://github.com/PrefectHQ/fastmcp): one
 wrapper publishes the whole existing HTTP surface, so the routes are never
 duplicated.
 
