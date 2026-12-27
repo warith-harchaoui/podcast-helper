@@ -231,7 +231,7 @@ moves between them by copy-paste. Two spellings differ over HTTP:
 `stereo=true` stands for the CLI's `--stereo`; `POST /record` takes an
 `output_format` and returns the file rather than writing to an `--output`
 path. `podcast-helper-mcp` serves the HTTP routes and the `/mcp` endpoint
-from one process, on `127.0.0.1:8000` unless `PODCAST_HELPER_HOST` /
+from one process, on `127.0.0.1:8005` unless `PODCAST_HELPER_HOST` /
 `PODCAST_HELPER_PORT` say otherwise. The Dockerfile in this repo ships the
 FastAPI surface on port 8000 out of the box (`docker build -t
 podcast-helper . && docker run --rm -p 8000:8000 podcast-helper`).

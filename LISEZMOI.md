@@ -233,7 +233,7 @@ diffèrent en HTTP : `stereo=true` tient lieu du `--stereo` de la CLI ;
 `POST /record` prend un `output_format` puis renvoie le fichier au lieu
 d'écrire vers un chemin `--output`. `podcast-helper-mcp` sert les routes
 HTTP avec le point d'accès `/mcp` dans un seul processus, sur
-`127.0.0.1:8000` sauf si `PODCAST_HELPER_HOST` / `PODCAST_HELPER_PORT`
+`127.0.0.1:8005` sauf si `PODCAST_HELPER_HOST` / `PODCAST_HELPER_PORT`
 en décident autrement. Le
 Dockerfile de ce dépôt embarque la surface FastAPI sur le
 port 8000 par défaut (`docker build -t podcast-helper . && docker run
