@@ -124,7 +124,10 @@ async def main():
         # frame["pcm"] : np.float32 (320,) pour 20ms @ 16kHz
         # frame["t_abs_s"] : 0.0, 0.02, 0.04, ...
         level = float(np.sqrt(np.mean(frame["pcm"] ** 2)))
-        print(f"{frame['t_abs_s']:6.2f}s  rms={level:.3f}")
+        if round(frame["t_abs_s"] * 1000) % 1000 == 0:  # une ligne par seconde, pas 50
+            print(f"{frame['t_abs_s']:6.2f}s  rms={level:.3f}")
+        if frame["t_abs_s"] >= 10:  # le décodage suit le temps réel : arrêt après 10 s
+            break
 
 
 asyncio.run(main())

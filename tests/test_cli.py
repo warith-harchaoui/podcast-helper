@@ -205,3 +205,38 @@ def test_record_output_help_lists_every_archive_format() -> None:
     text = " ".join(result.output.split())
     for ext in _ARCHIVE_CODECS:
         assert ext in text.split("Output archive (")[1].split(")")[0].split("/"), ext
+
+
+def test_stream_refuses_to_write_pcm_into_a_terminal(tmp_path):
+    """Raw PCM into a terminal is a screen of garbage (DX review, 2026-12-26)."""
+    import os
+    import subprocess
+    import sys
+
+    main, replica = os.openpty()
+    try:
+        code = "import sys; from podcast_helper.cli import cli; sys.argv=['p','stream','https://x.invalid/a.mp3']; cli()"
+        proc = subprocess.run(
+            [sys.executable, "-c", code], stdout=replica, stderr=subprocess.PIPE, timeout=120
+        )
+    finally:
+        os.close(main)
+        os.close(replica)
+    assert proc.returncode == 2
+    assert b"pipe it" in proc.stderr and b"--output" in proc.stderr
+
+
+def test_the_url_is_taken_positionally_or_as_an_option(monkeypatch):
+    from click.testing import CliRunner
+
+    from podcast_helper import cli as cli_mod
+
+    seen = []
+    monkeypatch.setattr(cli_mod, "feed", lambda url, **k: seen.append(url) or [])
+    runner = CliRunner()
+    for argv in (["feed", "https://f.example/rss"], ["feed", "--url", "https://f.example/rss"]):
+        result = runner.invoke(cli_mod.cli, argv)
+        assert result.exit_code == 0, result.output
+    assert seen == ["https://f.example/rss"] * 2
+    both = runner.invoke(cli_mod.cli, ["feed", "a", "--url", "b"])
+    assert both.exit_code == 2 and "either URL or --url" in both.output

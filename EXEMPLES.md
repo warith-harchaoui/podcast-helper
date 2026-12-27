@@ -508,7 +508,7 @@ décoder un seul octet : c'est le moyen le plus rapide de déboguer une source
 qui se comporte autrement que prévu.
 
 ```bash
-podcast-helper probe --url tone.wav
+podcast-helper probe tone.wav
 ```
 
 ```text
@@ -523,7 +523,7 @@ podcast-helper probe --url tone.wav
 le chemin écrit :
 
 ```bash
-podcast-helper record --url tone.wav --output ep.mp3
+podcast-helper record tone.wav --output ep.mp3
 ```
 
 ```text
@@ -536,7 +536,7 @@ reconnaissance vocale. Une seconde à 16 kHz fait 16000 échantillons float32,
 soit 64000 octets :
 
 ```bash
-podcast-helper stream --url tone.wav --no-realtime --sample-rate 16000 | wc -c
+podcast-helper stream tone.wav --no-realtime --sample-rate 16000 | wc -c
 ```
 
 ```text
@@ -547,7 +547,7 @@ podcast-helper stream --url tone.wav --no-realtime --sample-rate 16000 | wc -c
 
 ```bash
 podcast-helper feed   --url https://feeds.npr.org/510289/podcast.xml --max-episodes 5
-podcast-helper latest --url https://feeds.npr.org/510289/podcast.xml --json
+podcast-helper latest https://feeds.npr.org/510289/podcast.xml --json
 ```
 
 Les autres drapeaux à connaître : `--mono/--stereo`, `--frame-ms`,
@@ -594,7 +594,7 @@ la boucle par un `break` ne lève jamais.
 toute requête réseau, avec le contournement dans le message :
 
 ```bash
-podcast-helper probe --url https://open.spotify.com/episode/abc
+podcast-helper probe https://open.spotify.com/episode/abc
 ```
 
 ```text

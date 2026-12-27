@@ -495,7 +495,7 @@ Commands:
 byte — the fastest way to debug a source that behaves unexpectedly:
 
 ```bash
-podcast-helper probe --url tone.wav
+podcast-helper probe tone.wav
 ```
 
 ```text
@@ -510,7 +510,7 @@ podcast-helper probe --url tone.wav
 path it wrote:
 
 ```bash
-podcast-helper record --url tone.wav --output ep.mp3
+podcast-helper record tone.wav --output ep.mp3
 ```
 
 ```text
@@ -522,7 +522,7 @@ pipeable into ffplay, a VAD or an ASR front end. One second at 16 kHz is
 16000 float32 samples, so 64000 bytes:
 
 ```bash
-podcast-helper stream --url tone.wav --no-realtime --sample-rate 16000 | wc -c
+podcast-helper stream tone.wav --no-realtime --sample-rate 16000 | wc -c
 ```
 
 ```text
@@ -533,7 +533,7 @@ podcast-helper stream --url tone.wav --no-realtime --sample-rate 16000 | wc -c
 
 ```bash
 podcast-helper feed   --url https://feeds.npr.org/510289/podcast.xml --max-episodes 5
-podcast-helper latest --url https://feeds.npr.org/510289/podcast.xml --json
+podcast-helper latest https://feeds.npr.org/510289/podcast.xml --json
 ```
 
 Other flags worth knowing: `--mono/--stereo`, `--frame-ms`, `--speed`
@@ -580,7 +580,7 @@ with `break` never raises.
 before any network request, with the workaround in the message:
 
 ```bash
-podcast-helper probe --url https://open.spotify.com/episode/abc
+podcast-helper probe https://open.spotify.com/episode/abc
 ```
 
 ```text

@@ -35,8 +35,11 @@ Warith Harchaoui, Ph.D. — https://linkedin.com/in/warith-harchaoui/
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import sys
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 import click
 import os_helper as osh
@@ -53,6 +56,43 @@ from . import extract_audio_stream, feed, latest_episode
 # ``max_content_width`` widens the help so the long option lists on ``stream``
 # and ``record`` stay readable on a modern terminal.
 # ---------------------------------------------------------------------------
+
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _url_argument(help_: str) -> Callable[[F], F]:
+    """Take a command's URL as ``URL`` or as ``--url``, never both.
+
+    ``podcast-helper feed https://…`` is what a newcomer types first; the DX
+    review of 2026-12-26 met "Missing option '--url'" on all five commands.
+    ``--url`` stays, so no script written against it breaks.
+
+    Parameters
+    ----------
+    help_ : str
+        Help text of the ``--url`` option.
+
+    Returns
+    -------
+    Callable
+        A decorator that adds both spellings and hands the command one ``url``.
+    """
+
+    def decorate(func: F) -> F:
+        @functools.wraps(func)
+        def wrapper(*args: Any, url_pos: str | None, url_opt: str | None, **kwargs: Any) -> Any:
+            if url_pos and url_opt:
+                raise click.UsageError("Give the URL once: either URL or --url.")
+            if not (url_pos or url_opt):
+                raise click.UsageError("Missing the URL: pass it as URL or --url.")
+            return func(*args, url=url_pos or url_opt, **kwargs)
+
+        wrapper = click.option("--url", "url_opt", default=None, help=help_)(wrapper)
+        wrapper = click.argument("url_pos", metavar="URL", required=False)(wrapper)
+        return wrapper  # type: ignore[return-value]
+
+    return decorate
 
 
 @click.group(
@@ -80,7 +120,7 @@ def cli() -> None:
 
 
 @cli.command()
-@click.option("--url", required=True, help="Feed URL.")
+@_url_argument("Feed URL.")
 @click.option(
     # IntRange(min=0) so a negative cap fails at parse time, before the feed is
     # fetched: episodes[:-1] would otherwise read as "drop the oldest".
@@ -105,7 +145,7 @@ cli.add_command(feed_cmd, name="feed")
 
 
 @cli.command()
-@click.option("--url", required=True, help="Feed URL.")
+@_url_argument("Feed URL.")
 @click.option(
     "--json", "as_json", is_flag=True, default=False, help="Print full Episode dict as JSON."
 )
@@ -186,7 +226,7 @@ async def _stream_impl(
 
 
 @cli.command()
-@click.option("--url", required=True, help="Audio-bearing URL.")
+@_url_argument("Audio-bearing URL.")
 @click.option(
     "--sample-rate", type=int, default=16000, show_default=True, help="Target sample rate in Hz."
 )
@@ -221,6 +261,14 @@ def stream(
     realtime: bool,
 ) -> None:
     """Decode any audio-bearing URL to raw f32le PCM on stdout, or a compressed archive on disk."""
+    if output is None and sys.stdout.isatty():
+        # Raw PCM into a terminal is a screen of garbage, possibly escape
+        # sequences that leave the terminal in a strange state.
+        raise click.UsageError(
+            "stream writes raw f32le PCM to stdout: pipe it "
+            f"(| ffplay -f f32le -ar {sample_rate} -ac {1 if mono else 2} -) "
+            "or pass --output FILE."
+        )
     asyncio.run(_stream_impl(url, sample_rate, mono, realtime, frame_ms, speed, output))
     if output:
         click.echo(output, err=True)
@@ -232,7 +280,7 @@ def stream(
 
 
 @cli.command()
-@click.option("--url", required=True, help="Audio-bearing URL.")
+@_url_argument("Audio-bearing URL.")
 @click.option(
     "--output",
     required=True,
@@ -277,7 +325,7 @@ def record(
 
 
 @cli.command()
-@click.option("--url", required=True, help="URL to classify.")
+@_url_argument("URL to classify.")
 @click.option(
     "--show-url",
     is_flag=True,
