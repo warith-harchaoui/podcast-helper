@@ -46,6 +46,7 @@ Warith HARCHAOUI — https://linkedin.com/in/warith-harchaoui
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import os
 import shlex
@@ -57,7 +58,6 @@ import numpy as np
 import os_helper as osh
 import requests
 from numpy.typing import NDArray
-from yt_dlp import YoutubeDL
 
 logger = logging.getLogger(__name__)
 
@@ -258,53 +258,44 @@ class _ResolvedSource(TypedDict):
     source_kind: str  # "file" / "direct_audio" / "ytdlp:<extractor>"
 
 
-def _resolve_via_ytdlp(
+def _resolve_with_youtube_helper(
     url: str,
     *,
     cookies_from_browser: str | None,
 ) -> _ResolvedSource:
-    """Resolve a URL via yt-dlp's ``bestaudio*`` selector.
+    """Resolve ``url`` through :func:`youtube_helper.resolve_direct_url`.
 
-    If yt-dlp identifies the URL with the ``generic`` extractor, that
-    means the URL is already a direct media link — we return it as-is,
-    using the user's headers only.
+    youtube-helper owns the yt-dlp client: its socket timeout, its retry chain
+    (browser User-Agent, other YouTube clients, cookies, Tor) and the random
+    pause between two rungs. A ``generic`` extractor means the URL was already
+    a direct media link, reported as ``direct_audio``.
     """
-    ydl_opts: dict = {
-        "quiet": True,
-        "no_warnings": True,
-        "skip_download": True,
-        "format": "bestaudio*/best",
-        # Live streams: prefer HLS over DASH (ffmpeg's HLS demuxer is the
-        # most battle-tested path).
-        "hls_prefer_native": False,
-    }
+    # Imported here, not at module top: youtube-helper pulls audio-helper and
+    # video-helper in, an import cost that a local file, a direct URL or
+    # ``--help`` would pay for nothing.
+    import youtube_helper as yth
+
+    kwargs: dict[str, str] = {}
     if cookies_from_browser:
-        ydl_opts["cookiesfrombrowser"] = (cookies_from_browser,)
+        # youtube-helper 2.8.0 and older lack the keyword. Their cookies rung
+        # still reads YOUTUBE_HELPER_COOKIES_FROM_BROWSER, set before import.
+        if "cookies_from_browser" in inspect.signature(yth.resolve_direct_url).parameters:
+            kwargs["cookies_from_browser"] = cookies_from_browser
+        else:
+            logger.warning(
+                "the installed youtube-helper ignores cookies_from_browser=%r; "
+                "upgrade it or set YOUTUBE_HELPER_COOKIES_FROM_BROWSER",
+                cookies_from_browser,
+            )
+    resolved = yth.resolve_direct_url(url, prefer="audio", **kwargs)
 
-    with YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(url, download=False)
-
-    if info is None:
-        raise RuntimeError(f"yt-dlp could not extract info for URL: {url!r}")
-
-    if "entries" in info and info["entries"]:
-        info = info["entries"][0]
-
-    extractor = (info.get("extractor") or "").lower()
-    direct_url = info.get("url")
-    if not direct_url:
-        raise RuntimeError(
-            f"yt-dlp resolved {url!r} but produced no direct URL (extractor={extractor!r})"
-        )
-
-    is_live = bool(info.get("is_live") or info.get("live_status") == "is_live")
-    ytdlp_headers = dict(info.get("http_headers") or {})
-
+    # youtube-helper 2.8.0 and older return no extractor name.
+    extractor = str(resolved.get("extractor") or "unknown").lower()
     return {
-        "direct_url": direct_url,
-        "headers": ytdlp_headers,
-        "is_live": is_live,
-        "source_kind": f"ytdlp:{extractor}" if extractor != "generic" else "direct_audio",
+        "direct_url": resolved["url"],
+        "headers": dict(resolved["headers"] or {}),
+        "is_live": bool(resolved["is_live"]),
+        "source_kind": "direct_audio" if extractor == "generic" else f"ytdlp:{extractor}",
     }
 
 
@@ -323,8 +314,9 @@ def _resolve_source(
     3. Known direct-audio extension (.mp3, .m4a, …, .m3u8) → return as direct.
     4. Known feed extension (.xml, .rss, .atom) → import :mod:`.feed` lazily,
        fetch the latest episode, recurse on its ``enclosure_url``.
-    5. Otherwise → yt-dlp resolution (generic extractor → direct, specific
-       extractor → resolved direct URL + headers).
+    5. Feed ``Content-Type`` on a HEAD request → same as 4.
+    6. Otherwise → :func:`youtube_helper.resolve_direct_url` (generic
+       extractor → direct, specific extractor → resolved direct URL + headers).
 
     User-provided headers always override yt-dlp's per matching key.
     """
@@ -360,26 +352,23 @@ def _resolve_source(
             cookies_from_browser=cookies_from_browser,
         )
 
-    # 5. Default: ask yt-dlp. If it can't resolve the URL, it may still be a
-    # feed without a recognizable extension (common in the wild — Megaphone,
-    # Libsyn, and Anchor/Spotify-for-Podcasters feeds routinely serve at
-    # extension-less paths, e.g. https://feeds.megaphone.fm/SOMESHOW), so
-    # fall back to a Content-Type sniff before giving up. Only paid when
-    # yt-dlp genuinely couldn't handle the URL, so the common case (real
-    # yt-dlp media URLs) never pays this extra round-trip.
-    try:
-        resolved = _resolve_via_ytdlp(url, cookies_from_browser=cookies_from_browser)
-    except Exception:
-        if _content_type_looks_like_feed(url):
-            from .feed import latest_episode  # lazy import — avoids cycle at import time
+    # 5. A feed without a recognizable extension is common in the wild:
+    # Megaphone, Libsyn and Anchor feeds routinely serve at extension-less
+    # paths (https://feeds.megaphone.fm/SOMESHOW). One HEAD request settles
+    # it before yt-dlp, whose retry chain would otherwise query the feed host
+    # once per rung, a pause between each, before failing.
+    if _content_type_looks_like_feed(url):
+        from .feed import latest_episode  # lazy import — avoids cycle at import time
 
-            episode = latest_episode(url)
-            return _resolve_source(
-                episode["enclosure_url"],
-                user_headers=user_headers,
-                cookies_from_browser=cookies_from_browser,
-            )
-        raise
+        episode = latest_episode(url)
+        return _resolve_source(
+            episode["enclosure_url"],
+            user_headers=user_headers,
+            cookies_from_browser=cookies_from_browser,
+        )
+
+    # 6. Everything else goes to youtube-helper (yt-dlp behind it).
+    resolved = _resolve_with_youtube_helper(url, cookies_from_browser=cookies_from_browser)
     # User headers win over yt-dlp's (caller knows better, e.g. custom UA).
     merged = dict(resolved["headers"])
     if user_headers:
@@ -391,13 +380,13 @@ def _resolve_source(
 def _content_type_looks_like_feed(url: str) -> bool:
     """Cheap ``Content-Type`` sniff for a feed URL with no recognizable extension.
 
-    Used only as a fallback when yt-dlp can't resolve a URL — many real
-    podcast feeds (Megaphone, Libsyn, Anchor/Spotify-for-Podcasters, …)
-    serve at extension-less paths, so :func:`_looks_like_feed_url`'s
+    Runs before yt-dlp on any URL without a known media or feed extension:
+    many real podcast feeds (Megaphone, Libsyn, Anchor/Spotify-for-Podcasters,
+    …) serve at extension-less paths, so :func:`_looks_like_feed_url`'s
     extension-only heuristic alone misses them. A HEAD request failure
     (blocked, timeout, non-2xx) or a non-matching ``Content-Type`` both
-    return ``False`` — never raises, so the caller's original yt-dlp
-    error always wins when this probe can't confirm a feed.
+    return ``False``. It never raises, so the URL then goes to yt-dlp,
+    whose error is the one the caller sees.
     """
     try:
         resp = requests.head(url, allow_redirects=True, timeout=5.0)
@@ -686,9 +675,11 @@ async def extract_audio_stream(
         HTTP headers ffmpeg should send. Merged on top of yt-dlp's
         per-source headers (user keys win).
     cookies_from_browser : str, optional
-        ``"firefox"`` / ``"chrome"`` / ``"safari"`` / etc. — passed to
-        yt-dlp's ``--cookies-from-browser`` for age-gated or
-        members-only sources.
+        ``"firefox"`` / ``"chrome"`` / ``"safari"`` / etc. — the browser
+        whose session youtube-helper's cookies rung borrows (yt-dlp's
+        ``--cookies-from-browser``) for age-gated or members-only sources
+        and for "Sign in to confirm you're not a bot". None keeps
+        ``YOUTUBE_HELPER_COOKIES_FROM_BROWSER``.
     speed : float, default 1.0
         Playback rate for **VOD only**. Implemented via ffmpeg's
         ``atempo=`` filter so the pitch is preserved (no chipmunk

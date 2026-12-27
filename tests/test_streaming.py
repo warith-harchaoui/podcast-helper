@@ -414,24 +414,29 @@ def test_consumer_break_never_raises(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
 
 # ---------------------------------------------------------------------------
-# Extension-less feed URLs — Content-Type fallback when yt-dlp can't resolve
+# Extension-less feed URLs — Content-Type sniff before yt-dlp
 # ---------------------------------------------------------------------------
 
 
-def test_extensionless_feed_url_resolves_via_content_type_fallback(
+def test_extensionless_feed_url_resolves_via_content_type_sniff(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A feed URL with no .xml/.rss/.atom extension (e.g. Megaphone-style)
-    doesn't match ``_looks_like_feed_url``, so it falls to yt-dlp — which
-    can't handle raw RSS/Atom and fails. This must not surface that failure:
-    a ``Content-Type`` sniff should recognize it as a feed and recurse onto
-    the latest episode's enclosure, exactly like an .xml-suffixed feed would.
+    doesn't match ``_looks_like_feed_url``. A ``Content-Type`` sniff must
+    recognize it as a feed and recurse onto the latest episode's enclosure,
+    exactly like an .xml-suffixed feed would, without asking yt-dlp at all:
+    youtube-helper's retry chain would query the feed host once per rung.
     """
     import sys
 
+    import youtube_helper
+
     import podcast_helper.streaming as streaming_module
 
-    def fake_ytdlp(url: str, *, cookies_from_browser: str | None) -> dict:
+    asked: list[str] = []
+
+    def fake_resolve(url: str, **kwargs: object) -> dict:
+        asked.append(url)
         raise RuntimeError(f"yt-dlp could not extract info for URL: {url!r}")
 
     def fake_head(url: str, **kwargs: object) -> Any:
@@ -443,7 +448,7 @@ def test_extensionless_feed_url_resolves_via_content_type_fallback(
     def fake_latest_episode(url: str) -> dict:
         return {"enclosure_url": "https://cdn.example.com/ep1.mp3"}
 
-    monkeypatch.setattr(streaming_module, "_resolve_via_ytdlp", fake_ytdlp)
+    monkeypatch.setattr(youtube_helper, "resolve_direct_url", fake_resolve)
     monkeypatch.setattr(streaming_module.requests, "head", fake_head)
     # The lazy `from .feed import latest_episode` inside _resolve_source looks
     # this up on the actual submodule object at call time. `podcast_helper`'s
@@ -462,19 +467,21 @@ def test_extensionless_feed_url_resolves_via_content_type_fallback(
     )
     assert resolved["direct_url"] == "https://cdn.example.com/ep1.mp3"
     assert resolved["source_kind"] == "direct_audio"
+    assert asked == []
 
 
-def test_non_feed_ytdlp_failure_still_raises_the_original_error(
+def test_non_feed_resolution_failure_still_raises_the_original_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """When yt-dlp fails on a URL that genuinely isn't a feed either (the
-    Content-Type probe doesn't match, e.g. an unresolvable YouTube video),
-    the original yt-dlp error must propagate unchanged — the feed fallback
-    must never mask a real resolution failure.
+    """When youtube-helper fails on a URL that genuinely isn't a feed either
+    (the Content-Type probe doesn't match, e.g. an unresolvable YouTube
+    video), its error must propagate unchanged.
     """
+    import youtube_helper
+
     import podcast_helper.streaming as streaming_module
 
-    def fake_ytdlp(url: str, *, cookies_from_browser: str | None) -> dict:
+    def fake_resolve(url: str, **kwargs: object) -> dict:
         raise RuntimeError("yt-dlp could not extract info for URL: private video")
 
     def fake_head(url: str, **kwargs: object) -> Any:
@@ -483,7 +490,7 @@ def test_non_feed_ytdlp_failure_still_raises_the_original_error(
 
         return _Resp()
 
-    monkeypatch.setattr(streaming_module, "_resolve_via_ytdlp", fake_ytdlp)
+    monkeypatch.setattr(youtube_helper, "resolve_direct_url", fake_resolve)
     monkeypatch.setattr(streaming_module.requests, "head", fake_head)
 
     with pytest.raises(RuntimeError, match="private video"):
@@ -492,6 +499,155 @@ def test_non_feed_ytdlp_failure_still_raises_the_original_error(
             user_headers=None,
             cookies_from_browser=None,
         )
+
+
+def _html_head(url: str, **kwargs: object) -> Any:
+    class _Resp:
+        headers = {"Content-Type": "text/html; charset=utf-8"}
+
+    return _Resp()
+
+
+def test_a_site_url_resolves_through_youtube_helper(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """podcast-helper owns no yt-dlp client: a site URL goes to
+    ``youtube_helper.resolve_direct_url``, whose retry chain carries the socket
+    timeout and the paced fallbacks. The cookies choice travels with it, and
+    the caller's headers win over the site's.
+    """
+    import youtube_helper
+
+    import podcast_helper.streaming as streaming_module
+
+    calls: list[tuple[str, dict]] = []
+
+    def fake_resolve(
+        url: str,
+        *,
+        prefer: str = "audio",
+        live: str = "auto",
+        cookies_from_browser: str | None = None,
+    ) -> dict:
+        calls.append((url, {"prefer": prefer, "cookies_from_browser": cookies_from_browser}))
+        return {
+            "url": "https://rr1.googlevideo.example/audio",
+            "container": "webm",
+            "is_live": False,
+            "headers": {"User-Agent": "site-UA", "Referer": "https://www.youtube.com/"},
+            "has_audio": True,
+            "extractor": "youtube",
+        }
+
+    monkeypatch.setattr(youtube_helper, "resolve_direct_url", fake_resolve)
+    monkeypatch.setattr(streaming_module.requests, "head", _html_head)
+
+    resolved = streaming_module._resolve_source(
+        "https://www.youtube.com/watch?v=abc",
+        user_headers={"User-Agent": "mine"},
+        cookies_from_browser="firefox",
+    )
+
+    assert calls == [
+        (
+            "https://www.youtube.com/watch?v=abc",
+            {"prefer": "audio", "cookies_from_browser": "firefox"},
+        )
+    ]
+    assert resolved == {
+        "direct_url": "https://rr1.googlevideo.example/audio",
+        "headers": {"User-Agent": "mine", "Referer": "https://www.youtube.com/"},
+        "is_live": False,
+        "source_kind": "ytdlp:youtube",
+    }
+
+
+def test_the_generic_extractor_reads_as_direct_audio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import youtube_helper
+
+    import podcast_helper.streaming as streaming_module
+
+    def fake_resolve(url: str, **kwargs: object) -> dict:
+        return {
+            "url": url,
+            "container": "mp3",
+            "is_live": False,
+            "headers": {},
+            "has_audio": True,
+            "extractor": "generic",
+        }
+
+    monkeypatch.setattr(youtube_helper, "resolve_direct_url", fake_resolve)
+    monkeypatch.setattr(streaming_module.requests, "head", _html_head)
+
+    resolved = streaming_module._resolve_source(
+        "https://cdn.example.com/listen?id=42", user_headers=None, cookies_from_browser=None
+    )
+    assert resolved["source_kind"] == "direct_audio"
+
+
+def test_an_older_youtube_helper_without_the_new_keyword_still_resolves(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """youtube-helper 2.8.0, the PyPI release, takes no cookies_from_browser
+    and returns no extractor name. The call must still succeed, with a
+    warning that names the environment variable doing the same job.
+    """
+    import youtube_helper
+
+    import podcast_helper.streaming as streaming_module
+
+    def old_resolve(url: str, *, prefer: str = "audio", live: str = "auto") -> dict:
+        return {
+            "url": "https://media.example.com/a.m4a",
+            "container": "m4a",
+            "is_live": True,
+            "headers": {"User-Agent": "site-UA"},
+            "has_audio": True,
+        }
+
+    monkeypatch.setattr(youtube_helper, "resolve_direct_url", old_resolve)
+    monkeypatch.setattr(streaming_module.requests, "head", _html_head)
+
+    with caplog.at_level("WARNING", logger="podcast_helper.streaming"):
+        resolved = streaming_module._resolve_source(
+            "https://soundcloud.com/a/b", user_headers=None, cookies_from_browser="chrome"
+        )
+
+    assert resolved["direct_url"] == "https://media.example.com/a.m4a"
+    assert resolved["is_live"] is True
+    assert resolved["source_kind"] == "ytdlp:unknown"
+    assert "YOUTUBE_HELPER_COOKIES_FROM_BROWSER" in caplog.text
+
+
+def test_direct_media_urls_never_reach_the_resolver(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An RSS enclosure (.mp3, .m4a, .m3u8 …) goes straight to ffmpeg: no
+    HEAD request and no yt-dlp."""
+    import youtube_helper
+
+    import podcast_helper.streaming as streaming_module
+
+    def boom(*args: object, **kwargs: object) -> Any:
+        raise AssertionError("a direct media URL must not be resolved")
+
+    monkeypatch.setattr(youtube_helper, "resolve_direct_url", boom)
+    monkeypatch.setattr(streaming_module.requests, "head", boom)
+
+    for url in (
+        "https://cdn.example.com/ep1.mp3",
+        "https://cdn.example.com/ep1.m4a?token=x",
+        "https://live.example.com/radio.m3u8",
+    ):
+        resolved = streaming_module._resolve_source(
+            url, user_headers={"X": "1"}, cookies_from_browser="firefox"
+        )
+        assert resolved["direct_url"] == url
+        assert resolved["source_kind"] == "direct_audio"
+        assert resolved["headers"] == {"X": "1"}
 
 
 def test_content_type_probe_never_raises_on_network_failure(
