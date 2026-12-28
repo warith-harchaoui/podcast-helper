@@ -11,7 +11,8 @@ no positional URL.
 podcast-helper feed --url FEED_URL [--max-episodes N]
 ```
 
-Prints the episodes as a JSON array of `Episode` records, most recent first:
+Prints the episodes under `data`, as a JSON array of `Episode` records, most
+recent first:
 `guid`, `title`, `description`, `link`, `published_at` (ISO UTC),
 `duration_seconds`, `enclosure_url`, `enclosure_type`, `enclosure_size_bytes`,
 `image_url`. The output is always JSON. A negative `--max-episodes` is refused
@@ -85,7 +86,9 @@ catalogue rather than the media. Find the show's RSS feed in both cases.
 
 ## Output contract
 
-- `feed`, `probe` and `latest --json` print JSON; bare `latest` prints one URL.
+- `feed`, `probe` and `latest --json` print one JSON envelope, `{"ok", "data",
+  "error"}`, with the result under `data`; bare `latest` prints one URL. A
+  failure there sets `ok` to false and names the exception in `error`.
 - `record` prints the path it wrote; `stream --output` prints it on stderr, and
   bare `stream` writes samples to stdout and nothing else.
 - Any failure (an unreachable URL, an ffmpeg error, a fired read timeout)

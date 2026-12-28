@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import asyncio
 import functools
-import json
 import sys
 from collections.abc import Callable
 from typing import Any, TypeVar
@@ -46,7 +45,7 @@ import os_helper as osh
 
 # The library functions themselves — every subcommand is a thin dispatch on
 # top of them, with no logic of its own.
-from . import extract_audio_stream, feed, latest_episode
+from . import envelope, extract_audio_stream, feed, latest_episode
 
 # ---------------------------------------------------------------------------
 # Top-level group
@@ -95,7 +94,14 @@ def _url_argument(help_: str) -> Callable[[F], F]:
     return decorate
 
 
+class _Group(envelope.Group):
+    """The command group: one JSON envelope, one error line (see envelope)."""
+
+    json_by_default = frozenset({"feed", "probe"})
+
+
 @click.group(
+    cls=_Group,
     epilog="⭐️ on GitHub: https://github.com/warith-harchaoui/podcast-helper",
     context_settings={"help_option_names": ["-h", "--help"], "max_content_width": 100},
 )
@@ -132,7 +138,7 @@ def cli() -> None:
 def feed_cmd(url: str, max_episodes: int | None) -> None:
     """Dump an RSS / Atom podcast feed as JSON."""
     episodes = feed(url, max_episodes=max_episodes)
-    click.echo(json.dumps(episodes, indent=2, ensure_ascii=False))
+    envelope.emit(episodes)
 
 
 # Register under `feed` name (Python fn can't shadow the import).
@@ -153,7 +159,7 @@ def latest(url: str, as_json: bool) -> None:
     """Print the latest episode's enclosure URL (or full Episode as JSON)."""
     ep = latest_episode(url)
     if as_json:
-        click.echo(json.dumps(ep, indent=2, ensure_ascii=False))
+        envelope.emit(ep)
     else:
         click.echo(ep["enclosure_url"])
 
@@ -344,7 +350,7 @@ def probe(url: str, show_url: bool) -> None:
     }
     if show_url:
         payload["direct_url"] = resolved["direct_url"]
-    click.echo(json.dumps(payload, indent=2))
+    envelope.emit(payload)
 
 
 def main() -> None:

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- **The JSON commands print one envelope, `{"ok", "data", "error"}`.** `feed`, `probe` and `latest --json` move their result under `data`. A failure sets `ok` to false and puts the exception type and its message in `error`. Bare `latest` still prints the URL alone. Read `.data[0].title` where a script read `.[0].title`.
+
 ### Added
 
 - **The URL is positional.** `podcast-helper feed https://…` works on `feed`, `latest`, `stream`, `record` and `probe`. `--url` is still accepted, though giving both is a usage error.
