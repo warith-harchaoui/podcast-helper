@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-29
+
 ### Changed (breaking)
 
 - **The JSON commands print one envelope, `{"ok", "data", "error"}`.** `feed`, `probe` and `latest --json` move their result under `data`. A failure sets `ok` to false and puts the exception type and its message in `error`. Bare `latest` still prints the URL alone. Read `.data[0].title` where a script read `.[0].title`.
@@ -17,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Dependencies keep a floor only.** No requirement has an upper bound any more (`os-helper>=4.3.0` instead of `os-helper>=4.3.0,<5`). A cap published on PyPI stays frozen there, so each major of a sibling forced a release of this package before the two would install together.
+- **The JSON envelope comes from os-helper.** The command line builds on `os_helper.envelope` from os-helper 4.4.0, which replaces this package's own copy. What it prints stays the same.
 - **Site URLs resolve through youtube-helper.** podcast-helper ran its own yt-dlp client, with no read timeout and no fallback. A stalled connection froze the stream for good. A "Sign in to confirm you're not a bot" refusal ended the call outright. `youtube_helper.resolve_direct_url()` now does the work, with youtube-helper's read timeout and its retry chain (browser User-Agent, other YouTube clients, cookies, Tor). From the next youtube-helper release on, a random pause of 1.5 to 4 s also separates two attempts. Direct media URLs, RSS enclosures included, still go straight to ffmpeg.
 - **A feed without an extension is recognized before yt-dlp runs.** The `Content-Type` check on a URL such as `https://feeds.megaphone.fm/SHOW` used to run after yt-dlp had failed. It now runs first, in one HEAD request, so the feed host no longer receives one yt-dlp request per rung of the retry chain. A YouTube or SoundCloud URL pays that HEAD request too.
 - **`cookies_from_browser` joins the retry chain.** It used to apply from the first attempt. It now feeds the cookies rung, after the attempts that read no browser data. youtube-helper 2.8.0 lacks this keyword. On that version, podcast-helper logs a warning naming `YOUTUBE_HELPER_COOKIES_FROM_BROWSER`, an environment variable with the same effect. Its `probe` command reports `ytdlp:unknown` in place of the extractor name.

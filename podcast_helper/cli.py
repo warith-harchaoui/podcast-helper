@@ -42,10 +42,11 @@ from typing import Any, TypeVar
 
 import click
 import os_helper as osh
+from os_helper import envelope
 
 # The library functions themselves — every subcommand is a thin dispatch on
 # top of them, with no logic of its own.
-from . import envelope, extract_audio_stream, feed, latest_episode
+from . import extract_audio_stream, feed, latest_episode
 
 # ---------------------------------------------------------------------------
 # Top-level group

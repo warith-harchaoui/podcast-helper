@@ -2,7 +2,7 @@
 Every JSON the CLI prints is one envelope, ``{ok, data, error}``.
 
 The suite settled the contract on 2026-12-28 (see
-:mod:`podcast_helper.envelope`). ``feed`` and ``probe`` print JSON with no
+:mod:`os_helper.envelope`). ``feed`` and ``probe`` print JSON with no
 option, ``latest`` with ``--json``: each prints the envelope. A feed that
 cannot be read sets ``ok`` to false. Nothing here touches the network.
 """

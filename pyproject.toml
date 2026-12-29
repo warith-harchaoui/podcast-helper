@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "podcast-helper"
-version = "1.7.0"
+version = "1.8.0"
 description = "Podcast Helper — universal audio stream consumer exposed as a library, a command line, and a FastAPI HTTP surface. URL-in → PCM-out for local files, direct audio URLs, RSS feed enclosures, and yt-dlp-supported sources (YouTube, Vimeo, Twitch, SoundCloud, …). Built on youtube-helper + ffmpeg + feedparser + podcastparser; Shannon-correct resampling, mono downmix or native channels preserved."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,12 +26,12 @@ classifiers = [
     "Topic :: Multimedia :: Sound/Audio",
 ]
 dependencies = [
-    "youtube-helper>=2.0.0,<3",
-    "click>=8.1,<9",
-    "os-helper>=4.3.0,<5",
-    "feedparser>=6.0,<7",
-    "podcastparser>=0.6,<1",
-    "requests>=2.28,<3",
+    "youtube-helper>=2.0.0",
+    "click>=8.1",
+    "os-helper>=4.4.0",
+    "feedparser>=6.0",
+    "podcastparser>=0.6",
+    "requests>=2.28",
     "numpy>=1.24",
 ]
 
@@ -39,22 +39,22 @@ dependencies = [
 # FastAPI HTTP surface (podcast_helper.api). uvicorn + python-multipart
 # so multipart form data works out of the box.
 api = [
-    "fastapi>=0.111,<1",
-    "uvicorn>=0.30,<1",
-    "python-multipart>=0.0.9,<1",
+    "fastapi>=0.111",
+    "uvicorn>=0.30",
+    "python-multipart>=0.0.9",
 ]
 # MCP surface (podcast_helper.mcp) — fastmcp wraps the FastAPI app, so it
 # needs the api extra's runtime deps too.
 mcp = [
     "podcast-helper[api]",
-    "fastmcp>=3.4,<4; python_version < '3.11'",
-    "fastmcp>=4.0,<5; python_version >= '3.11'",
+    "fastmcp>=3.4; python_version < '3.11'",
+    "fastmcp>=4.0; python_version >= '3.11'",
 ]
 # `dev` keeps the bar low for CI — pytest + pytest-asyncio + httpx (for
 # FastAPI TestClient) + fastapi/mcp so smoke tests can import every surface
 # without requiring the caller to install all extras. click is NOT listed:
 # it is a core dependency, so installing the package at all installs it.
-dev = ["pytest>=8.0", "pytest-timeout>=2.3", "pytest-asyncio>=0.23", "httpx>=0.27", "fastapi>=0.111,<1", "python-multipart>=0.0.9,<1", "fastmcp>=3.4,<4; python_version < '3.11'", "fastmcp>=4.0,<5; python_version >= '3.11'"]
+dev = ["pytest>=8.0", "pytest-timeout>=2.3", "pytest-asyncio>=0.23", "httpx>=0.27", "fastapi>=0.111", "python-multipart>=0.0.9", "fastmcp>=3.4; python_version < '3.11'", "fastmcp>=4.0; python_version >= '3.11'"]
 
 [project.scripts]
 # The command line. One implementation (click), no suffixed twin: a flag
