@@ -2,8 +2,9 @@
 The ffprobe channel probe keeps its command line out of the log.
 
 ``_probe_channel_count`` passes the signed direct URL and the resolved yt-dlp
-headers (cookies included) to ffprobe. It runs through ``osh.system``, which
-logs the whole command at INFO unless told ``log=False``.
+headers (cookies included) to ffprobe. ``osh.system`` would log that whole
+command at INFO unless told ``log=False``; the test holds whichever runner the
+probe uses to the same rule.
 
 Author
 ------

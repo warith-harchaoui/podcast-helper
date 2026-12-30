@@ -9,7 +9,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **The channel probe runs ffprobe through `osh.system` with `log=False`.** Its command line holds the signed direct URL and the yt-dlp headers, cookies included, so it stays out of the log. os-helper 5.1.0 added that switch, so the package now requires it.
 - **Warnings reach stderr with the name of their module.** `podcast-helper` and `podcast-helper-mcp` call `osh.init_logging` at WARNING level on stderr, so standard output keeps the JSON alone. The HTTP API makes and removes its temporary folders through os-helper and logs a folder it fails to remove.
 
 ## [1.8.0] - 2026-12-29
