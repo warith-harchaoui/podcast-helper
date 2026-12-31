@@ -7,12 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- **The channel probe runs ffprobe through `osh.system` with `log=False`.** Its command line holds the signed direct URL and the yt-dlp headers, cookies included, so it stays out of the log. os-helper 5.1.0 added that switch, so the package now requires it. It also requires youtube-helper 2.9.0, the first release that accepts os-helper 5.
-- **Warnings reach stderr with the name of their module.** `podcast-helper` and `podcast-helper-mcp` call `osh.init_logging` at WARNING level on stderr, so standard output keeps the JSON alone. The HTTP API makes and removes its temporary folders through os-helper and logs a folder it fails to remove.
-
-## [1.8.0] - 2026-12-29
+## [1.8.0] - 2026-12-31
 
 ### Changed (breaking)
 
@@ -24,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The channel probe runs ffprobe through `osh.system` with `log=False`.** Its command line holds the signed direct URL and the yt-dlp headers, cookies included, so it stays out of the log. os-helper 5.1.0 added that switch, so the package now requires it. It also requires youtube-helper 2.9.0, the first release that accepts os-helper 5.
+- **Warnings reach stderr with the name of their module.** `podcast-helper` and `podcast-helper-mcp` call `osh.init_logging` at WARNING level on stderr, so standard output keeps the JSON alone. The HTTP API makes and removes its temporary folders through os-helper and logs a folder it fails to remove.
 - **Dependencies keep a floor only.** No requirement has an upper bound any more (`os-helper>=4.3.0` instead of `os-helper>=4.3.0,<5`). A cap published on PyPI stays frozen there, so each major of a sibling forced a release of this package before the two would install together.
 - **The JSON envelope comes from os-helper.** The command line builds on `os_helper.envelope` from os-helper 4.4.0, which replaces this package's own copy. What it prints stays the same.
 - **Site URLs resolve through youtube-helper.** podcast-helper ran its own yt-dlp client, with no read timeout and no fallback. A stalled connection froze the stream for good. A "Sign in to confirm you're not a bot" refusal ended the call outright. `youtube_helper.resolve_direct_url()` now does the work, with youtube-helper's read timeout and its retry chain (browser User-Agent, other YouTube clients, cookies, Tor). From the next youtube-helper release on, a random pause of 1.5 to 4 s also separates two attempts. Direct media URLs, RSS enclosures included, still go straight to ffmpeg.
