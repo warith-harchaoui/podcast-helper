@@ -10,8 +10,8 @@
 # (and transitively pulls os/audio/video-helper at their pinned tags).
 
 # --- Suite dependency -----------------------------------------------------
-youtube-helper>=2.0.0
-os-helper>=4.4.0
+youtube-helper>=2.9.0
+os-helper>=5.1.0
 # --- Core runtime ---------------------------------------------------------
 click>=8.1
 feedparser>=6.0

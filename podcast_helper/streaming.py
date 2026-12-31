@@ -955,12 +955,12 @@ def _probe_channel_count(direct_url: str, *, headers: dict[str, str]) -> int:
         cmd += ["-headers", joined]
     cmd += [direct_url]
     try:
-        # Not osh.system: its log=False needs os-helper 5.1, which the
-        # published youtube-helper 2.8 caps out (os-helper<5). Without it the
-        # signed URL and the yt-dlp cookies would land in the INFO log.
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False, timeout=10)
-        if proc.returncode == 0 and proc.stdout.strip().isdigit():
-            return max(1, int(proc.stdout.strip()))
+        # log=False: the command line holds the signed URL and the resolved
+        # yt-dlp headers (cookies included), which stay out of the log.
+        proc = osh.system(cmd, check_exitcode=False, timeout=10, log=False)
+        out = proc["out"].strip()
+        if proc["code"] == 0 and out.isdigit():
+            return max(1, int(out))
     except (subprocess.TimeoutExpired, OSError):
         pass
     logger.warning(
